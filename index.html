@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="A beginner-friendly, browser-only GitHub issue readiness checker.">
+  <title>IssueScope — Understand the issue before you start</title>
+  <style>
+    :root {
+      --ink: #17231d;
+      --muted: #69756e;
+      --line: #e4e9e5;
+      --green: #176b48;
+      --green-dark: #11563a;
+      --green-soft: #edf6f0;
+      --paper: #ffffff;
+      --wash: #f7f9f7;
+      --amber: #a15b12;
+      --amber-soft: #fff5e8;
+      --red: #a23e3e;
+      --red-soft: #fff0ef;
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: var(--paper);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.5;
+    }
+    button, input, textarea { font: inherit; }
+    .page { width: min(1080px, calc(100% - 40px)); margin: 0 auto; }
+    header { padding: 28px 0 21px; border-bottom: 1px solid var(--line); }
+    .topline { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .brand { display: flex; align-items: center; gap: 11px; font-size: 17px; font-weight: 750; letter-spacing: -.03em; }
+    .brand-mark { display: grid; place-items: center; width: 35px; height: 35px; color: white; background: var(--green); border-radius: 11px; }
+    .brand-mark svg { width: 20px; height: 20px; }
+    .local-tag { padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 12px; font-weight: 600; }
+    .intro { padding: 38px 0 28px; }
+    .eyebrow { color: var(--green); font-size: 12px; font-weight: 750; letter-spacing: .1em; text-transform: uppercase; }
+    h1 { margin: 8px 0 8px; font-size: clamp(30px, 5vw, 43px); line-height: 1.12; letter-spacing: -.055em; }
+    .intro p { max-width: 610px; margin: 0; color: var(--muted); font-size: 16px; }
+    main { padding-bottom: 48px; }
+    .workspace { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(320px, .95fr); gap: 20px; align-items: start; }
+    .card { border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); box-shadow: 0 2px 8px rgba(25, 48, 34, .035); }
+    .input-card { padding: 23px; }
+    .card-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 20px; }
+    h2 { margin: 0; font-size: 17px; letter-spacing: -.025em; }
+    .subheading { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+    .sample-button { flex: none; padding: 8px 11px; border: 1px solid var(--line); border-radius: 9px; color: var(--green-dark); background: white; font-size: 12px; font-weight: 700; cursor: pointer; transition: background .15s, border-color .15s; }
+    .sample-button:hover { background: var(--green-soft); border-color: #bfd8c8; }
+    label { display: block; margin-bottom: 7px; font-size: 13px; font-weight: 700; }
+    .label-note { color: var(--muted); font-weight: 450; }
+    textarea, input { width: 100%; color: var(--ink); border: 1px solid #dce3de; border-radius: 10px; outline: none; background: #fff; transition: border-color .15s, box-shadow .15s; }
+    textarea:focus, input:focus { border-color: #71a98a; box-shadow: 0 0 0 3px rgba(54, 132, 88, .1); }
+    textarea { min-height: 275px; padding: 13px 14px; resize: vertical; font-size: 13px; line-height: 1.65; }
+    input { height: 43px; padding: 0 13px; font-size: 13px; }
+    ::placeholder { color: #9aa49e; }
+    .field { margin-top: 19px; }
+    .hint { margin: 6px 0 0; color: var(--muted); font-size: 11px; }
+    .analyze-button { display: flex; width: 100%; justify-content: center; align-items: center; gap: 8px; min-height: 45px; margin-top: 21px; border: 0; border-radius: 10px; color: white; background: var(--green); font-weight: 700; cursor: pointer; transition: background .15s, transform .15s; }
+    .analyze-button:hover { background: var(--green-dark); }
+    .analyze-button:active { transform: translateY(1px); }
+    .analyze-button svg { width: 17px; height: 17px; }
+    .result-card { overflow: hidden; }
+    .result-top { padding: 22px 23px 20px; border-bottom: 1px solid var(--line); background: #fcfdfc; }
+    .result-topline { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .status { display: inline-flex; align-items: center; gap: 7px; padding: 6px 10px; border-radius: 999px; color: var(--muted); background: #f0f2f0; font-size: 11px; font-weight: 700; }
+    .status::before { width: 7px; height: 7px; border-radius: 50%; background: #9aa49e; content: ""; }
+    .status.ready { color: var(--green-dark); background: var(--green-soft); }
+    .status.ready::before { background: #32865a; }
+    .status.needs-info { color: var(--amber); background: var(--amber-soft); }
+    .status.needs-info::before { background: #d18b32; }
+    .score-wrap { display: flex; align-items: baseline; gap: 3px; }
+    .score { color: var(--green-dark); font-size: 35px; font-weight: 800; letter-spacing: -.06em; line-height: 1; }
+    .score-denom { color: var(--muted); font-size: 12px; }
+    .score-label { margin: 10px 0 0; color: var(--muted); font-size: 12px; }
+    .meter { height: 6px; margin-top: 11px; overflow: hidden; border-radius: 9px; background: #e9eeea; }
+    .meter-fill { height: 100%; width: 0; border-radius: inherit; background: var(--green); transition: width .35s ease; }
+    .results-body { padding: 20px 23px 23px; }
+    .result-section + .result-section { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); }
+    .section-title { display: flex; align-items: center; gap: 8px; margin: 0 0 11px; font-size: 13px; font-weight: 750; }
+    .section-icon { display: grid; width: 23px; height: 23px; place-items: center; border-radius: 7px; color: var(--green); background: var(--green-soft); font-size: 12px; }
+    .finding-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+    .finding { display: flex; align-items: flex-start; gap: 9px; color: #46524b; font-size: 12px; }
+    .finding-dot { flex: none; width: 6px; height: 6px; margin: 6px 0 0 2px; border-radius: 50%; background: #d28b35; }
+    .good-note { margin: 0; color: var(--muted); font-size: 12px; }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 7px; }
+    .chip { padding: 5px 9px; border: 1px solid #d4e7d9; border-radius: 7px; color: var(--green-dark); background: #f2f8f3; font-size: 11px; font-weight: 650; }
+    .chip.unknown { border-color: #f0ddc2; color: #8c5419; background: #fff8ee; }
+    .comment-box { padding: 12px; border: 1px solid var(--line); border-radius: 10px; color: #46524b; background: var(--wash); font-size: 12px; line-height: 1.65; white-space: pre-wrap; }
+    .comment-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 9px; }
+    .comment-head .section-title { margin: 0; }
+    .copy-button { padding: 6px 10px; border: 1px solid var(--line); border-radius: 7px; color: var(--green-dark); background: white; font-size: 11px; font-weight: 700; cursor: pointer; }
+    .copy-button:hover { background: var(--green-soft); }
+    .copy-button:focus-visible, button:focus-visible { outline: 3px solid rgba(54, 132, 88, .27); outline-offset: 2px; }
+    .empty { padding: 13px; border: 1px dashed #dce3de; border-radius: 9px; color: var(--muted); background: #fcfdfc; font-size: 12px; }
+    .empty strong { display: block; margin-bottom: 3px; color: #3f4b43; font-size: 13px; }
+    .footer { padding: 15px 0 25px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; text-align: center; }
+    .footer span { color: var(--green); font-weight: 700; }
+    @media (max-width: 760px) {
+      .page { width: min(100% - 28px, 560px); }
+      header { padding-top: 19px; }
+      .intro { padding: 29px 0 22px; }
+      .workspace { grid-template-columns: 1fr; }
+      .input-card { padding: 18px; }
+      textarea { min-height: 230px; }
+    }
+    @media (max-width: 390px) { .local-tag { font-size: 10px; } .card-heading { gap: 8px; } .sample-button { padding: 7px 9px; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="page topline">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" stroke-width="2"/><path d="m16 16 4.1 4.1M8 10.8h5.6M10.8 8v5.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+        IssueScope
+      </div>
+      <span class="local-tag">Runs privately in your browser</span>
+    </div>
+  </header>
+  <div class="page">
+    <section class="intro">
+      <div class="eyebrow">Your first contribution, made clearer</div>
+      <h1>Understand the issue<br>before you start.</h1>
+      <p>Check how ready a GitHub issue is, see where your skills fit, and find a thoughtful next step.</p>
+    </section>
+    <main>
+      <div class="workspace">
+        <section class="card input-card" aria-labelledby="input-heading">
+          <div class="card-heading">
+            <div><h2 id="input-heading">Issue details</h2><p class="subheading">Paste the title and description below.</p></div>
+            <button class="sample-button" id="sampleButton" type="button">✦ &nbsp;Load sample</button>
+          </div>
+          <label for="issueText">GitHub issue <span class="label-note">· title + description</span></label>
+          <textarea id="issueText" placeholder="Example: Fix the navigation menu on mobile&#10;&#10;When I open the site on a small screen, the menu covers the page content.&#10;&#10;Steps to reproduce: ..."></textarea>
+          <div class="field">
+            <label for="skillsInput">Your skills <span class="label-note">· comma separated</span></label>
+            <input id="skillsInput" type="text" placeholder="HTML, CSS, JavaScript">
+            <p class="hint">Add the languages or tools you feel comfortable using.</p>
+          </div>
+          <button class="analyze-button" id="analyzeButton" type="button"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" stroke-width="2"/><path d="m16 16 4.1 4.1M8 10.8h5.6M10.8 8v5.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Analyze Issue</button>
+        </section>
+        <section class="card result-card" aria-labelledby="result-heading" aria-live="polite">
+          <div class="result-top">
+            <div class="result-topline"><h2 id="result-heading">Your analysis</h2><button class="copy-button" id="copyReportButton" type="button" disabled>Copy Full Report</button></div>
+            <div style="margin-top:10px"><span class="status" id="statusBadge">Waiting for an issue</span></div>
+            <div class="score-wrap" style="margin-top:17px"><span class="score" id="scoreValue">—</span><span class="score-denom">/ 100</span></div>
+            <p class="score-label" id="scoreLabel">Your readiness score will appear here.</p>
+            <div class="meter" aria-label="Issue readiness score"><div class="meter-fill" id="meterFill"></div></div>
+          </div>
+          <div class="results-body">
+            <div class="empty" id="emptyState"><strong>A good first step starts with context.</strong>Paste an issue and choose <b>Analyze Issue</b>. Your results will show here.</div>
+            <div id="analysisContent" hidden>
+              <section class="result-section"><h3 class="section-title"><span class="section-icon">⌕</span>What may be missing</h3><ul class="finding-list" id="missingList"></ul></section>
+              <section class="result-section"><h3 class="section-title"><span class="section-icon">✓</span>Your skill match</h3><div class="chip-row" id="matchedSkills"></div><p class="good-note" id="skillNote" style="margin-top:9px"></p></section>
+              <section class="result-section"><h3 class="section-title"><span class="section-icon">＋</span>Other tech mentioned</h3><div class="chip-row" id="otherSkills"></div><p class="good-note" id="otherNote" style="margin-top:9px"></p></section>
+              <section class="result-section"><div class="comment-head"><h3 class="section-title"><span class="section-icon">✎</span>Suggested comment</h3><button class="copy-button" id="copyButton" type="button">Copy</button></div><div class="comment-box" id="commentText"></div></section>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+    <footer class="footer">A beginner-friendly checklist, made with <span>care</span>. Your issue text stays on this device.</footer>
+  </div>
+  <script>
+    // These are common programming languages and tools IssueScope can recognize.
+    const technologies = [
+      "HTML", "CSS", "JavaScript", "TypeScript", "React", "Vue", "Angular", "Svelte",
+      "Node.js", "Python", "Django", "Flask", "Java", "Spring", "Kotlin", "Swift",
+      "C++", "C#", "C", "Go", "Rust", "Ruby", "Rails", "PHP", "Laravel", "SQL",
+      "PostgreSQL", "MySQL", "MongoDB", "Firebase", "Git", "GitHub", "Docker", "Kubernetes",
+      "Linux", "Bash", "Tailwind", "Bootstrap", "Figma", "AWS", "GraphQL", "REST API", "Redis"
+    ];
+
+    const issueInput = document.getElementById("issueText");
+    const skillsInput = document.getElementById("skillsInput");
+
+    function escapeRegex(text) {
+      return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    }
+
+    function findTechnologies(text) {
+      return technologies.filter(tech => {
+        const pattern = new RegExp("(^|[^a-z0-9])" + escapeRegex(tech) + "([^a-z0-9]|$)", "i");
+        if (!pattern.test(text)) return false;
+
+        // "Go" is also a very common English word. Only treat it as the
+        // programming language when nearby wording makes that meaning clear.
+        if (tech === "Go") {
+          const languageContext = /\b(?:golang|go\s+(?:language|module|package|compiler|runtime|sdk|version)|(?:written|built|implemented|developed|coded)\s+in\s+go|go\s+(?:project|service|server|app|codebase))\b/i;
+          return languageContext.test(text);
+        }
+        return true;
+      });
+    }
+
+    function hasAny(text, phrases) {
+      return phrases.some(phrase => text.includes(phrase));
+    }
+
+    function analyzeIssue() {
+      const text = issueInput.value.trim();
+      if (!text) {
+        issueInput.focus();
+        issueInput.setCustomValidity("Paste an issue title and description first.");
+        issueInput.reportValidity();
+        issueInput.addEventListener("input", () => issueInput.setCustomValidity(""), { once: true });
+        return;
+      }
+
+      const lower = text.toLowerCase();
+      const missing = [];
+      let score = 35;
+
+      const hasSteps = hasAny(lower, ["steps to reproduce", "how to reproduce", "to reproduce", "reproduction steps", "1.", "step 1"]);
+      const hasExpected = hasAny(lower, ["expected behavior", "expected result", "expected output", "should happen", "should be"]);
+      const hasActual = hasAny(lower, ["actual behavior", "actual result", "instead", "currently", "instead of", "what happens"]);
+      const hasScreenshot = hasAny(lower, ["screenshot", "screen recording", "video attached", ".png", ".jpg", ".gif", "!["]);
+      const hasEnvironment = hasAny(lower, ["environment", "browser", "operating system", "os:", "version:", "device"]);
+      const hasContext = text.length >= 100;
+
+      if (hasSteps) score += 18;
+      else missing.push("Steps to reproduce are not easy to spot. Add a short numbered list if this is a bug.");
+      if (hasExpected) score += 16;
+      else missing.push("Expected output or behavior is unclear. Describe what you hoped would happen.");
+      if (hasActual) score += 12;
+      else missing.push("The current or actual behavior is not clearly described.");
+      if (hasScreenshot) score += 10;
+      else missing.push("No screenshot or visual example is mentioned. One can help for UI issues.");
+      if (hasEnvironment) score += 5;
+      else missing.push("Environment details (such as browser, OS, or app version) are not mentioned.");
+      if (hasContext) score += 4;
+      else missing.push("The description is quite short; a little more context may help a contributor begin.");
+      score = Math.min(100, score);
+
+      const userSkills = skillsInput.value.split(",").map(skill => skill.trim()).filter(Boolean);
+      const issueTech = findTechnologies(text);
+      const matched = issueTech.filter(tech => userSkills.some(skill => skill.toLowerCase() === tech.toLowerCase()));
+      const other = issueTech.filter(tech => !userSkills.some(skill => skill.toLowerCase() === tech.toLowerCase()));
+
+      document.getElementById("copyReportButton").disabled = false;
+      document.getElementById("scoreValue").textContent = score;
+      document.getElementById("meterFill").style.width = score + "%";
+      document.getElementById("scoreLabel").textContent = score >= 75
+        ? "Looks clear enough to explore. Read through the code before committing."
+        : score >= 50
+          ? "Some useful detail is here; a few questions could make it easier to start."
+          : "This issue needs more detail before a contributor can confidently begin.";
+      const badge = document.getElementById("statusBadge");
+      badge.textContent = score >= 75 ? "Looks ready" : "Could use details";
+      badge.className = "status " + (score >= 75 ? "ready" : "needs-info");
+
+      const missingList = document.getElementById("missingList");
+      missingList.innerHTML = "";
+      if (missing.length === 0) {
+        missingList.innerHTML = '<li class="finding"><span class="finding-dot" style="background:#32865a"></span>Key details look covered. Check with the maintainer if anything is still uncertain.</li>';
+      } else {
+        missing.forEach(item => {
+          const li = document.createElement("li");
+          li.className = "finding";
+          li.innerHTML = '<span class="finding-dot"></span>';
+          li.appendChild(document.createTextNode(item));
+          missingList.appendChild(li);
+        });
+      }
+
+      renderChips("matchedSkills", matched, false);
+      document.getElementById("skillNote").textContent = matched.length
+        ? "Nice — these are skills you listed that also appear in the issue."
+        : userSkills.length
+          ? "No direct match found from your list. You can still explore the code or learn as you go."
+          : "Add your skills above to see which ones appear in this issue.";
+      renderChips("otherSkills", other, true);
+      document.getElementById("otherNote").textContent = other.length
+        ? "These technologies appear in the issue but were not in your skills list."
+        : issueTech.length
+          ? "All technologies detected also match your skills list."
+          : "No specific technology names were detected in the issue text.";
+
+      document.getElementById("commentText").textContent = score >= 75
+        ? "Hi! I’d like to work on this issue. The description looks clear, and I have some experience with " + (matched.length ? matched.join(", ") : "the relevant areas").toLowerCase() + ". I’ll take a look through the code and share an update if I have any questions."
+        : "Hi! I’m interested in helping with this issue. Could you please clarify " + (missing.length ? missing[0].replace(/^.*?\.\s*/, "").replace(/\.$/, "") : "the expected behavior") + "? Any extra context would help me make a good start. Thank you!";
+
+      document.getElementById("emptyState").hidden = true;
+      document.getElementById("analysisContent").hidden = false;
+    }
+
+    function renderChips(targetId, items, unknown) {
+      const target = document.getElementById(targetId);
+      target.innerHTML = "";
+      if (!items.length) {
+        target.innerHTML = '<span class="good-note">None detected</span>';
+        return;
+      }
+      items.forEach(item => {
+        const chip = document.createElement("span");
+        chip.className = "chip" + (unknown ? " unknown" : "");
+        chip.textContent = item;
+        target.appendChild(chip);
+      });
+    }
+
+    function buildMarkdownReport() {
+      const score = document.getElementById("scoreValue").textContent;
+      const status = document.getElementById("statusBadge").textContent;
+      const findings = Array.from(document.querySelectorAll("#missingList .finding"))
+        .map(item => "- " + item.textContent.trim()).join("\n");
+      const matched = Array.from(document.querySelectorAll("#matchedSkills .chip"))
+        .map(item => item.textContent.trim());
+      const other = Array.from(document.querySelectorAll("#otherSkills .chip"))
+        .map(item => item.textContent.trim());
+      return [
+        "# IssueScope Report",
+        "",
+        `**Readiness score:** ${score}/100`,
+        `**Status:** ${status}`,
+        "",
+        "## What may be missing",
+        findings || "- No missing details detected.",
+        "",
+        "## Your skill match",
+        matched.length ? matched.map(skill => "- " + skill).join("\n") : "- No direct matches detected.",
+        "",
+        "## Other tech mentioned",
+        other.length ? other.map(skill => "- " + skill).join("\n") : "- None detected.",
+        ""
+      ].join("\n");
+    }
+
+    document.getElementById("analyzeButton").addEventListener("click", analyzeIssue);
+
+    document.getElementById("sampleButton").addEventListener("click", () => {
+      issueInput.value = [
+        "Fix navigation menu overlapping content on mobile",
+        "",
+        "Steps to reproduce:",
+        "1. Open the site on a phone or resize the browser below 600px.",
+        "2. Click the hamburger menu icon in the top-right corner.",
+        "",
+        "Expected behavior:",
+        "The mobile menu should open cleanly and push or overlay the page with a readable background.",
+        "",
+        "Actual behavior:",
+        "Currently the menu overlaps the text without a solid background, making links hard to read.",
+        "",
+        "Environment: Chrome on Android / macOS responsive mode",
+        "Screenshot: attached menu-bug.png (uses HTML, CSS, JavaScript)"
+      ].join("\n");
+      skillsInput.value = "HTML, CSS";
+      analyzeIssue();
+    });
+
+    document.getElementById("copyReportButton").addEventListener("click", async event => {
+      const button = event.currentTarget;
+      try {
+        await navigator.clipboard.writeText(buildMarkdownReport());
+        button.textContent = "Report copied!";
+        setTimeout(() => button.textContent = "Copy Full Report", 1600);
+      } catch (error) {
+        button.textContent = "Copy unavailable";
+        setTimeout(() => button.textContent = "Copy Full Report", 1600);
+      }
+    });
+
+    document.getElementById("copyButton").addEventListener("click", async event => {
+      const button = event.currentTarget;
+      try {
+        await navigator.clipboard.writeText(document.getElementById("commentText").textContent);
+        button.textContent = "Copied!";
+        setTimeout(() => button.textContent = "Copy", 1600);
+      } catch (error) {
+        const range = document.createRange();
+        range.selectNodeContents(document.getElementById("commentText"));
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        button.textContent = "Select & copy";
+      }
+    });
+  </script>
+</body>
+</html>
